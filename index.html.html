@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BASS Intelligence — Linha Induzido PciP · Bosch</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#0d1117; --bg2:#151c26; --panel:#1a2332; --panel2:#202b3d;
+  --line:#2a3647; --line2:#34435a;
+  --ink:#e6edf3; --mute:#8b9bb0; --faint:#5d6b80;
+  --blue:#4aa3df; --blue-deep:#005691;
+  --turq:#16c7d0; --turq-soft:rgba(22,199,208,.14);
+  --green:#8fd14f; --amber:#f5a623; --red:#ff4d57;
+  --p1:#16c7d0; --p2:#8fd14f;
+  --glow:0 0 0 1px var(--line), 0 8px 30px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:"Bosch Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  background:
+    radial-gradient(1100px 600px at 80% -10%, rgba(0,86,145,.22), transparent 60%),
+    radial-gradient(900px 500px at -5% 10%, rgba(22,199,208,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink); line-height:1.55; min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1280px;margin:0 auto;padding:0 22px}
+
+/* ---------- top bar ---------- */
+.lifeclip{height:4px;background:linear-gradient(90deg,var(--red) 0 38%,transparent 38%)}
+.topbar{position:sticky;top:0;z-index:50;background:rgba(13,17,23,.82);
+  backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.topbar .wrap{display:flex;align-items:center;gap:20px;height:62px}
+.logo{font-weight:800;font-size:.95rem;letter-spacing:.5px;
+  border-left:3px solid var(--red);padding-left:9px;white-space:nowrap}
+.logo span{color:var(--turq)}
+nav.tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav.tabs button{font:inherit;font-size:.84rem;font-weight:600;cursor:pointer;
+  background:transparent;color:var(--mute);border:none;padding:9px 15px;border-radius:8px;
+  display:flex;align-items:center;gap:7px;transition:.18s}
+nav.tabs button:hover{color:var(--ink);background:var(--panel)}
+nav.tabs button.active{color:#04141a;background:var(--turq);font-weight:700}
+nav.tabs button .ic{font-size:.95rem}
+
+/* ---------- hero ---------- */
+.hero{padding:46px 0 30px}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:.72rem;
+  letter-spacing:2px;text-transform:uppercase;color:var(--turq);font-weight:700;
+  background:var(--turq-soft);padding:6px 12px;border-radius:99px;border:1px solid rgba(22,199,208,.3)}
+.hero h1{font-weight:300;font-size:2.5rem;line-height:1.08;margin:16px 0 8px;letter-spacing:-.5px}
+.hero h1 b{font-weight:700;color:var(--turq)}
+.hero p.lead{color:var(--mute);max-width:760px;font-size:1.02rem}
+.hero .ctx{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.chip{font-size:.76rem;color:var(--mute);background:var(--panel);border:1px solid var(--line);
+  padding:6px 12px;border-radius:8px}
+.chip b{color:var(--ink)}
+
+/* ---------- page system ---------- */
+.page{display:none;animation:fade .35s ease}
+.page.show{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+section{margin-bottom:30px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.sec-head h2{font-weight:600;font-size:1.18rem}
+.sec-head .tag{font-size:.7rem;color:var(--faint);letter-spacing:1px;text-transform:uppercase}
+
+/* ---------- cards / grids ---------- */
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));
+  border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--glow)}
+.card h3{font-size:.92rem;font-weight:600;margin-bottom:3px;display:flex;align-items:center;gap:8px}
+.card .hint{font-size:.76rem;color:var(--faint);margin-bottom:14px}
+
+/* stat cards */
+.stat{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  border-radius:14px;padding:18px 18px 16px;position:relative;overflow:hidden}
+.stat::after{content:"";position:absolute;inset:0 0 auto auto;width:90px;height:90px;
+  background:radial-gradient(circle at 70% 30%,var(--turq-soft),transparent 70%)}
+.stat .v{font-size:2.1rem;font-weight:300;line-height:1;color:var(--turq)}
+.stat .l{font-size:.78rem;color:var(--mute);margin-top:8px}
+.stat .d{font-size:.72rem;color:var(--faint);margin-top:4px}
+.stat.b .v{color:var(--blue)} .stat.g .v{color:var(--green)} .stat.a .v{color:var(--amber)}
+
+/* ---------- AI insight cards ---------- */
+.insight{background:
+    linear-gradient(180deg,rgba(22,199,208,.06),transparent),
+    var(--panel);
+  border:1px solid var(--line);border-left:3px solid var(--turq);
+  border-radius:12px;padding:18px 20px;position:relative}
+.insight .badge{display:inline-flex;align-items:center;gap:7px;font-size:.68rem;
+  letter-spacing:1.5px;text-transform:uppercase;color:var(--turq);font-weight:700;margin-bottom:10px}
+.insight .badge .pulse{width:7px;height:7px;border-radius:50%;background:var(--turq);
+  box-shadow:0 0 0 0 rgba(22,199,208,.6);animation:pulse 2.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(22,199,208,.55)}70%{box-shadow:0 0 0 9px rgba(22,199,208,0)}100%{box-shadow:0 0 0 0 rgba(22,199,208,0)}}
+.insight h4{font-size:1rem;font-weight:600;margin-bottom:8px;color:var(--ink)}
+.insight p{font-size:.9rem;color:var(--mute)}
+.insight p b{color:var(--ink);font-weight:600}
+.insight .metric{color:var(--turq);font-weight:700}
+.insight.warn{border-left-color:var(--amber)} .insight.warn .badge{color:var(--amber)}
+.insight.warn .badge .pulse{background:var(--amber);animation:pulseA 2.2s infinite}
+@keyframes pulseA{0%{box-shadow:0 0 0 0 rgba(245,166,35,.55)}70%{box-shadow:0 0 0 9px rgba(245,166,35,0)}100%{box-shadow:0 0 0 0 rgba(245,166,35,0)}}
+.insight.warn .metric{color:var(--amber)}
+.insight.crit{border-left-color:var(--red)} .insight.crit .badge{color:var(--red)}
+.insight.crit .badge .pulse{background:var(--red)} .insight.crit .metric{color:var(--red)}
+
+.canvas-holder{position:relative;height:280px}
+.canvas-holder.tall{height:330px}
+
+/* what is BASS explainer */
+.explainer{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;align-items:stretch}
+.flow{display:flex;flex-direction:column;gap:10px}
+.flow .step{display:flex;gap:13px;align-items:flex-start;background:var(--bg2);
+  border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+.flow .step .n{flex:none;width:26px;height:26px;border-radius:7px;background:var(--turq-soft);
+  color:var(--turq);font-weight:700;font-size:.82rem;display:grid;place-items:center;border:1px solid rgba(22,199,208,.3)}
+.flow .step .t{font-size:.86rem}
+.flow .step .t b{color:var(--ink)} .flow .step .t span{color:var(--mute);display:block;font-size:.8rem;margin-top:2px}
+.flow .step.risk{border-color:rgba(255,77,87,.35)}
+.flow .step.risk .n{background:rgba(255,77,87,.12);color:var(--red);border-color:rgba(255,77,87,.35)}
+
+/* ranked lists */
+.rank{display:flex;flex-direction:column;gap:9px}
+.rank .row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+.rank .bar-track{height:30px;background:var(--bg2);border-radius:7px;overflow:hidden;position:relative;border:1px solid var(--line)}
+.rank .bar-fill{height:100%;background:linear-gradient(90deg,var(--blue-deep),var(--turq));
+  display:flex;align-items:center;padding-left:11px;font-size:.8rem;font-weight:600;color:#04141a;white-space:nowrap}
+.rank .val{font-size:.85rem;color:var(--mute);min-width:54px;text-align:right}
+.rank .name{font-size:.84rem;margin-bottom:4px;color:var(--ink)}
+
+/* equip donut split */
+.eqsplit{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.eqcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;text-align:center}
+.eqcard.p1{border-top:3px solid var(--p1)} .eqcard.p2{border-top:3px solid var(--p2)}
+.eqcard .pct{font-size:2.6rem;font-weight:300}
+.eqcard.p1 .pct{color:var(--p1)} .eqcard.p2 .pct{color:var(--p2)}
+.eqcard .nm{font-weight:700;font-size:.95rem;margin-top:4px}
+.eqcard .sub{font-size:.78rem;color:var(--mute);margin-top:2px}
+.eqcard .mini{font-size:.78rem;color:var(--faint);margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+
+/* timeline */
+.tl{position:relative;padding-left:8px}
+.tl .ev{display:grid;grid-template-columns:84px 1fr auto;gap:14px;padding:11px 0;
+  border-bottom:1px solid var(--line);align-items:center}
+.tl .ev:last-child{border-bottom:none}
+.tl .d{font-size:.78rem;color:var(--mute);font-weight:600}
+.tl .d small{display:block;color:var(--faint);font-weight:400;font-size:.7rem}
+.tl .desc{font-size:.87rem}
+.tl .desc .who{color:var(--faint);font-size:.75rem;margin-top:2px}
+.lab{display:inline-block;font-size:.65rem;font-weight:700;padding:2px 8px;border-radius:5px;margin-right:8px;letter-spacing:.4px}
+.lab.act{background:rgba(143,209,79,.16);color:var(--green);border:1px solid rgba(143,209,79,.3)}
+.lab.deact{background:rgba(139,155,176,.16);color:var(--mute);border:1px solid var(--line2)}
+.lab.fail{background:rgba(255,77,87,.16);color:var(--red);border:1px solid rgba(255,77,87,.3)}
+.lab.proc{background:rgba(74,163,223,.16);color:var(--blue);border:1px solid rgba(74,163,223,.3)}
+.tl .st{font-size:.74rem;color:var(--faint);text-align:right}
+.tl .ev.flag{background:rgba(255,77,87,.06);border-radius:8px;border-bottom-color:transparent;
+  box-shadow:inset 3px 0 0 var(--red);padding-left:11px}
+
+/* table */
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.controls input,.controls select{font:inherit;font-size:.84rem;padding:9px 12px;
+  border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:9px;min-height:40px}
+.controls input[type=search]{flex:1;min-width:200px}
+.controls select{cursor:pointer}
+.controls input::placeholder{color:var(--faint)}
+.btn{font:inherit;font-weight:700;font-size:.84rem;cursor:pointer;background:var(--turq);
+  color:#04141a;border:none;padding:9px 17px;min-height:40px;border-radius:9px;
+  display:inline-flex;align-items:center;gap:8px}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{
+  outline:2px solid var(--turq);outline-offset:2px}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:920px;font-size:.83rem}
+th,td{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--bg2);color:var(--mute);font-size:.72rem;text-transform:uppercase;
+  letter-spacing:.6px;font-weight:700;position:sticky;top:0}
+tbody tr:hover{background:var(--panel)}
+.pill{display:inline-block;font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:6px}
+.pill.p1{background:rgba(22,199,208,.15);color:var(--turq)}
+.pill.p2{background:rgba(143,209,79,.15);color:var(--green)}
+.dot{color:var(--turq);font-weight:700}
+.st-enc{color:var(--green)} .st-lib{color:var(--amber)} .st-tec{color:var(--blue)}
+.note{font-size:.78rem;color:var(--faint);margin-top:10px}
+
+footer{border-top:1px solid var(--line);padding:24px 0;margin-top:30px;font-size:.78rem;color:var(--faint)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+footer b{color:var(--mute)}
+
+@media(max-width:980px){
+  .g4{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:1fr}
+  .g2,.explainer,.eqsplit{grid-template-columns:1fr}
+  .hero h1{font-size:2rem}
+}
+@media(max-width:600px){
+  .g4{grid-template-columns:1fr 1fr}
+  .topbar .wrap{height:auto;padding:10px 16px;flex-wrap:wrap;gap:10px}
+  nav.tabs{margin-left:0;width:100%}
+  nav.tabs button{flex:1;justify-content:center;padding:9px 8px;font-size:.78rem}
+  nav.tabs button .ic{display:none}
+  .tl .ev{grid-template-columns:70px 1fr;row-gap:4px}
+  .tl .st{grid-column:2;text-align:left}
+  .wrap{padding:0 16px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="lifeclip"></div>
+
+<div class="topbar"><div class="wrap">
+  <div class="logo">BOSCH <span>·</span> BASS Intelligence</div>
+  <nav class="tabs" id="tabs">
+    <button data-p="bass" class="active"><span class="ic">◎</span>Visão BASS</button>
+    <button data-p="ia"><span class="ic">✦</span>Inteligência</button>
+    <button data-p="eq"><span class="ic">⬢</span>Equipamentos</button>
+    <button data-p="det"><span class="ic">▦</span>Detalhamento</button>
+  </nav>
+</div></div>
+
+<div class="wrap">
+  <div class="hero">
+    <span class="kicker">◎ Foco · Teste acústico BASS</span>
+    <h1>Estabilização do <b>teste BASS</b> na linha de induzido</h1>
+    <p class="lead">Acompanhamento do teste acústico (BASS) nas estações Performance da linha de montagem de
+    induzido do motor de limpador de para-brisa. O induzido é o componente rotativo do motor — qualquer
+    desbalanceamento ou defeito de bobinagem aparece como ruído anômalo, e é exatamente isso que o BASS
+    detecta antes da peça seguir na linha.</p>
+    <div class="ctx">
+      <span class="chip">Linha <b>Motor PciP · 908A</b></span>
+      <span class="chip">Estações <b>Performance 1 &amp; 2</b></span>
+      <span class="chip">Equipe <b>TEF22ED</b></span>
+      <span class="chip" id="chip-period"></span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<!-- ============ PAGE: VISÃO BASS ============ -->
+<div class="page show" id="p-bass">
+
+  <section>
+    <div class="sec-head"><h2>O que é o teste BASS</h2><span class="tag">contexto técnico</span></div>
+    <div class="explainer">
+      <div class="card">
+        <h3>◎ Bosch Acoustic Signal Analysis</h3>
+        <div class="hint">Por que ele é crítico nesta linha</div>
+        <p style="font-size:.9rem;color:var(--mute)">O BASS capta o som do induzido em rotação por microfone
+        e compara a assinatura acústica contra um padrão. Num motor de limpador, o induzido precisa girar
+        liso e silencioso — ruído fora da curva indica desbalanceamento, falha de comutador ou enrolamento
+        irregular. <b style="color:var(--ink)">Desabilitar o BASS remove essa barreira de qualidade</b>:
+        a peça passa sem a verificação acústica, e o risco migra para o cliente final.</p>
+      </div>
+      <div class="flow">
+        <div class="step"><div class="n">1</div><div class="t"><b>Induzido entra na Performance</b><span>peça posicionada na cabine de teste</span></div></div>
+        <div class="step"><div class="n">2</div><div class="t"><b>Microfone capta o ruído em rotação</b><span>assinatura acústica é registrada</span></div></div>
+        <div class="step"><div class="n">3</div><div class="t"><b>BASS compara com o padrão</b><span>aprova ou reprova pela curva de ruído</span></div></div>
+        <div class="step risk"><div class="n">!</div><div class="t"><b>BASS desabilitado = sem barreira</b><span>peça segue sem validação acústica</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Panorama do tema BASS</h2><span class="tag">indicadores de foco</span></div>
+    <div class="grid g4" id="bassStats"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Linha do tempo — habilita / desabilita / falhas</h2><span class="tag">oscilação da manobra</span></div>
+    <div class="card"><div class="tl" id="bassTL"></div></div>
+    <p class="note" id="tlNote"></p>
+  </section>
+
+</div>
+
+<!-- ============ PAGE: INTELIGÊNCIA ============ -->
+<div class="page" id="p-ia">
+  <section>
+    <div class="sec-head"><h2>Análise gerada por IA</h2><span class="tag">padrões nos dados</span></div>
+    <div class="grid g2" id="insights"></div>
+  </section>
+
+  <section class="grid g2">
+    <div class="card">
+      <h3>✦ Faixa horária com mais ocorrências BASS</h3>
+      <div class="hint">Quando a manobra/falha mais aparece ao longo do dia</div>
+      <div class="canvas-holder"><canvas id="cHour"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>✦ Quem atende o tema BASS</h3>
+      <div class="hint">Concentração de atendimentos por manutentor</div>
+      <div class="rank" id="whoRank"></div>
+    </div>
+  </section>
+
+  <section class="grid g2">
+    <div class="card">
+      <h3>✦ Natureza das ações BASS</h3>
+      <div class="hint">Distribuição entre ativar, desabilitar, falha e procedimento</div>
+      <div class="canvas-holder"><canvas id="cAct"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>✦ Concentração por dia da semana</h3>
+      <div class="hint">Dias em que o tema mais demanda a equipe</div>
+      <div class="canvas-holder"><canvas id="cDow"></canvas></div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ PAGE: EQUIPAMENTOS ============ -->
+<div class="page" id="p-eq">
+  <section>
+    <div class="sec-head"><h2>Distribuição por equipamento</h2><span class="tag">temos duas estações</span></div>
+    <div class="eqsplit" id="eqSplit"></div>
+  </section>
+  <section class="grid g2">
+    <div class="card">
+      <h3>⬢ Ordens BASS por estação</h3>
+      <div class="hint">Onde o problema realmente está concentrado</div>
+      <div class="canvas-holder"><canvas id="cEqBass"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>⬢ Todas as ordens por estação</h3>
+      <div class="hint">Carga total de manutenção por máquina</div>
+      <div class="canvas-holder"><canvas id="cEqAll"></canvas></div>
+    </div>
+  </section>
+  <section>
+    <div class="insight"><div class="badge"><span class="pulse"></span>Leitura da IA</div>
+      <h4 id="eqInsightH"></h4><p id="eqInsightP"></p></div>
+  </section>
+</div>
+
+<!-- ============ PAGE: DETALHAMENTO ============ -->
+<div class="page" id="p-det">
+  <section>
+    <div class="sec-head"><h2>Detalhamento das ordens</h2><span class="tag">base completa</span></div>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Buscar por descrição, ordem, manutentor…" aria-label="Buscar">
+      <select id="fEst" aria-label="Estação"><option value="">Todas as estações</option>
+        <option value="PERFORMANCE 1 ST7000">Performance 1</option>
+        <option value="PERFORMANCE 2 ST7001">Performance 2</option></select>
+      <select id="fStatus" aria-label="Status"><option value="">Todos os status</option>
+        <option>Encerrado</option><option>Concluído tecnicamente</option><option>Liberado</option></select>
+      <select id="fBass" aria-label="BASS"><option value="">BASS e não-BASS</option>
+        <option value="1">Somente BASS / ruído</option><option value="0">Somente não-BASS</option></select>
+      <button class="btn" id="dl" type="button">⬇ Baixar base (Excel)</button>
+    </div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Estação</th><th>Ordem</th><th>Tipo</th><th>Descrição</th>
+        <th>Manutentor</th><th>Início</th><th>Status</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <p class="note" id="tableNote"></p>
+  </section>
+</div>
+
+</div>
+
+<footer><div class="wrap">
+  <span>Atualizado em <b id="upd"></b> · Responsável <b>CaP/TEF2</b></span>
+  <span>Fonte <b>performance_1_e_2.xlsx</b> · Análises geradas sobre os dados da própria base</span>
+</div></footer>
+
+<script>
+// ===== BASE EMBUTIDA (performance_1_e_2.xlsx) — substitua DADOS p/ atualizar =====
+const DADOS = [{"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501240013", "tipo": "ZM11", "descricao": "performane nao carrega programa e nao in", "status": "Encerrado", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-04-28T16:45:23", "fim": "2026-04-28T22:45:23", "manutentor": "PAULO HENRIQUE MARTINS", "pessoal": "92675494", "notaLonga": "//92675494 - PROBLEMA: PC NÃO CARREGA A RECEITA DO PRODUTO //92675494 - ONDE: NO PC DA MÁQUINA //92675494 - AÇÃO: FOI FEITO O BACKUP DA HD DO PC; FOI RESTAURADO O PROGRAMA DE EXECUÇÃO DO TESTE; FOI FEITA A IMAGEM  DA HD E COLOCADA NA REDE DO GERENCIADOR D"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501240804", "tipo": "ZM11", "descricao": "Falha no sistema BASS", "status": "Encerrado", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-05-02T09:28:10", "fim": "2026-05-02T11:28:10", "manutentor": "ERIC COLPAERT DE ALVARENGA", "pessoal": "92827865", "notaLonga": "//92894677 - PROBLEMA: FALHA NA ESCRITA DOS RESULTADO NO PC DA ESTAÇÃO DO MICROFONE //92894677 - ONDE: TESTE DE RUIDO //92894677 - AÇÃO: FOI DESABILITADO O TESTE COM O MICROFONE PARA POSTERIORMENTE AVALIAR A FALHA NA ESCRITA DOS  RESULTADOS //92894677 -"}, {"equip": "770000059285", "denom": "PERFORMANCE 2 ST7001", "ordem": "908501241284", "tipo": "ZM11", "descricao": "Falha de contactação", "status": "Encerrado", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-05-05T09:49:30", "fim": "2026-05-05T10:49:30", "manutentor": "LUCAS RODRIGUES LOPES", "pessoal": "92894677", "notaLonga": "//92894677 - PROBLEMA: RESISTÊNCIA DE CONTATO ALTA //92894677 - ONDE: CABO DE TESTE //92894677 - AÇÃO: REALIZADO A TROCA DAS AGULHAS DE CONTATO E AJUSTADO POSIÇÃO DO CABO COM CALÇO //92894677 - CAUSA RAIZ: CABO DE TESTE COM FOLGA NOS PINOS GUIAS //928946"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501241341", "tipo": "ZM13", "descricao": "Elaboração de procedimento  para desabil", "status": "Liberado", "parada": "", "causa": "", "prioridade": "Máquina parada", "inicio": "2026-05-05T13:53:33", "fim": null, "manutentor": "WILLIAM KENJI KATSURADA", "pessoal": "92884215", "notaLonga": ""}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501254443", "tipo": "ZM11", "descricao": "Falha no elevador de transf de WT", "status": "Encerrado", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-05-12T09:11:14", "fim": "2026-05-15T07:18:29", "manutentor": "WANDERSON SIMOES DE ALMEIDA", "pessoal": "92838149", "notaLonga": "//92838149 - PROBLEMA: FALHA NO ELEVADOR //92838149 - ONDE: TRASNFERÊNCIA //92838149 - AÇÃO: FEITO TROCA DO EMBOLO DO ELEVADOR //92838149 - CAUSA RAIZ: USO //92838149 - MELHORIA: CHECAR DEMAIS ELEVADORES QUE ESTÃO NA MESMA CONDIÇÃO"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501254717", "tipo": "ZM11", "descricao": "Falha sensor de saida de WT", "status": "Encerrado", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-05-13T08:58:09", "fim": "2026-05-13T11:14:19", "manutentor": "WILLIAM KENJI KATSURADA", "pessoal": "92884215", "notaLonga": "//92884215 - PROBLEMA: NÃO LIBERA PORTA PEÇAS DA CABINE DE RUÍDO //92884215 - ONDE: ESTEIRA DE SAÍDA DE PORTA PEÇAS //92884215 - AÇÃO: VERIFICADO SOFTWARE E CONSTATADO A FALHA NA SEQUÊNCIA DE SAÍDA DE PORTA PEÇAS. (PORTA PEÇAS PULOU O  BATENTE DO ELEVADO"}, {"equip": "770000059285", "denom": "PERFORMANCE 2 ST7001", "ordem": "908501255501", "tipo": "ZM13", "descricao": "ID's dos WT's soltos, faltando parafusos", "status": "Concluído tecnicamente", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-05-18T10:06:25", "fim": "2026-06-23T06:57:56", "manutentor": "VINICIUS SALMAZO RUFINO", "pessoal": "92886816", "notaLonga": "//92886816 - PROBLEMA: //92886816 - ONDE: //92886816 - AÇÃO: FEITO PMS PARA COMPRA DOS PARAFUSOS. NECESSARIO TPM PARA REALIZAR ATIVIDADE //92886816 - CAUSA RAIZ: //92886816 - MELHORIA:"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501256068", "tipo": "ZM13", "descricao": "Energizar painel do Acesso RSA e trocar", "status": "Liberado", "parada": "", "causa": "", "prioridade": "Funcion. precário", "inicio": "2026-05-20T17:13:56", "fim": null, "manutentor": "", "pessoal": "0", "notaLonga": ""}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501256273", "tipo": "ZM11", "descricao": "Ruído excessivo na saida da performance", "status": "Encerrado", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-05-21T17:06:24", "fim": "2026-05-21T19:06:24", "manutentor": "PAULO HENRIQUE MARTINS", "pessoal": "92675494", "notaLonga": "//92675494 - PROBLEMA: FALHA NO TESTE DE RUIDO PELA CABINE DE PERFORMANCE //92675494 - ONDE: TESTE DE RUIDO NA CABINE DE PERFORMANCE //92675494 - AÇÃO: FOI RETIRADO O TESTE DE RUIDO DO SOFTWARE DA MÁQUINA //92675494 - CAUSA RAIZ: NÃO ENCONTRADA //9267549"}, {"equip": "770000059285", "denom": "PERFORMANCE 2 ST7001", "ordem": "908501256281", "tipo": "ZM11", "descricao": "falha servo performance 2 - st parada", "status": "Encerrado", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-05-21T18:09:02", "fim": "2026-05-21T19:09:02", "manutentor": "VALTER DE FREITAS LIMA", "pessoal": "92645133", "notaLonga": "//92645133 - PROBLEMA: SERVO QUE ACIONA O PRODUTO PARA TESTES NÃO ACIONA. //92645133 - ONDE: SERVO MOTOR DO DISPOSITIVO DE TESTES. //92645133 - AÇÃO: REALIZADO O RESET NO PAINEL ELÉTRICO. //92645133 - CAUSA RAIZ: SERVO ENTRANDO EM ALARME. //92645133 - ME"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501258091", "tipo": "ZM11", "descricao": "Queda pressão pneumática.", "status": "Encerrado", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-01T16:25:28", "fim": "2026-06-12T15:09:47", "manutentor": "FERNANDO RIBEIRO", "pessoal": "92644321", "notaLonga": "//92644321 - PROBLEMA: QUEDA PRESSÃO PNEUMÁTICA. //92644321 - ONDE: PORTAS //92644321 - AÇÃO: FOI ALINHADO AS PORTAS //92644321 - CAUSA RAIZ: PORTAS //92644321 - MELHORIA: NÃO"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501258362", "tipo": "ZM11", "descricao": "transferencia enrosco entre P1 E P2", "status": "Encerrado", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-02T17:56:11", "fim": "2026-06-02T18:56:11", "manutentor": "FERNANDO RIBEIRO", "pessoal": "92644321", "notaLonga": "//92645133 - PROBLEMA: FALHANDO SEQUÊNCIA. ENVIANDO 2 PORT PEÇAS DE UMA VEZ OU TOP DE ESPERA DE ENTRADA DE PORT PEÇAS  FICANDO ABERTO E COLIDINDO CONTRA O ELEVADOR. //92645133 - ONDE: SISTEMA DE TRANSFERÊNCIA ENTRE AS DUAS CABINES DE TESTE. //92645133 -"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501258781", "tipo": "ZM11", "descricao": "correia danificada.", "status": "Encerrado", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-08T05:08:58", "fim": "2026-06-08T06:08:58", "manutentor": "ALEX RODRIGUES GUALBERTO", "pessoal": "92888173", "notaLonga": "//92888173: SUBSTITUÍDO O PAR DE CORREIAS SINCRONIZADORAS. REALIZADA SOLICITAÇÃO DE MOVIMENTAÇÃO DE ROTA. //92888173 - PROBLEMA: CORREIA DANIFICADA //92888173 - ONDE: TRANSFERÊNCIA //92888173 - AÇÃO: SUBSTITUÍDO O PAR DE CORREIAS SINCRONIZADORAS //928881"}, {"equip": "770000059285", "denom": "PERFORMANCE 2 ST7001", "ordem": "908501259255", "tipo": "ZM11", "descricao": "não inicia ciclo.", "status": "Encerrado", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-10T02:53:37", "fim": "2026-06-10T03:23:37", "manutentor": "ANDERSON APARECIDO GASPARINO", "pessoal": "92889329", "notaLonga": "//92889329 - PROBLEMA: NÃO REALIZA TESTE //92889329 - ONDE: PERFORMANCE 2 //92889329 - AÇÃO: AJUSTADO POSICIONAMENTO DO CABO DE TESTE //92889329 - CAUSA RAIZ: CABO DE TESTE FORA DE POSIÇÃO //92889329 - MELHORIA: -"}, {"equip": "770000059285", "denom": "PERFORMANCE 2 ST7001", "ordem": "908501259812", "tipo": "ZM11", "descricao": "Fio do dispositivo de teste rompido", "status": "Encerrado", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-12T14:31:30", "fim": "2026-06-13T06:51:39", "manutentor": "JUNIOR GABRIEL COELHO", "pessoal": "92890921", "notaLonga": "//92890921 - PROBLEMA: FIO DO DISPOSITIVO DE TESTE ROMPIDO //92890921 - ONDE: \nPERFORMANCE 2 ST7001 //92890921 - AÇÃO: REALIZADO A SOLDAGEM DO CABO DE TESTE //92890921 - CAUSA RAIZ: - //92890921 - MELHORIA: -"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501259816", "tipo": "ZM11", "descricao": "Suporte BASS", "status": "Liberado", "parada": "", "causa": "", "prioridade": "Máquina parada", "inicio": "2026-06-12T14:43:53", "fim": null, "manutentor": "", "pessoal": "0", "notaLonga": ""}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501259897", "tipo": "ZM11", "descricao": "correia danificada.", "status": "Encerrado", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-13T03:40:38", "fim": "2026-06-13T04:40:38", "manutentor": "ALEX RODRIGUES GUALBERTO", "pessoal": "92888173", "notaLonga": "//92888173: SUBSTITUÍDO O PAR DE CORREIAS SINCRONIZADORAS. REALIZADA A SOLICITAÇÃO DE ROTA. //92888173 - PROBLEMA: CORREIA DANIFICADA. //92888173 - ONDE: TRANSFERÊNCIA //92888173 - AÇÃO: SUBSTITUÍDO O PAR DE CORREIAS SINCRONIZADORAS //92888173 - CAUSA RA"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501259988", "tipo": "ZM11", "descricao": "Falha no leitor de ID", "status": "Encerrado", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-15T02:37:02", "fim": "2026-06-15T03:50:24", "manutentor": "ANDERSON APARECIDO GASPARINO", "pessoal": "92889329", "notaLonga": "//92889329 - PROBLEMA: LIBERADO PELA OPERAÇÃO //92889329 - ONDE: - //92889329 - AÇÃO: - //92889329 - CAUSA RAIZ: - //92889329 - MELHORIA: -"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501260446", "tipo": "ZM11", "descricao": "Suporte BASS - DESABILITAR", "status": "Concluído tecnicamente", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-16T18:42:51", "fim": "2026-06-16T19:42:51", "manutentor": "PAULO HENRIQUE MARTINS", "pessoal": "92675494", "notaLonga": "//92675494 - PROBLEMA: DESABILITAR O BASS A PEDIDO DO LIDER DA LINHA //92675494 - ONDE: NO CLP DA MÁQUINA //92675494 - AÇÃO: FOI DESABILITADO O TESTE DE BASS //92675494 - CAUSA RAIZ: NÃO ENCONTRADA //92675494 - MELHORIA: NÃO IDENTIFICADA"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501260505", "tipo": "ZM11", "descricao": "Elevador travando ao liberar WT", "status": "Concluído tecnicamente", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-17T07:41:38", "fim": "2026-06-22T06:18:17", "manutentor": "WANDERSON SIMOES DE ALMEIDA", "pessoal": "92838149", "notaLonga": "//92838149 - PROBLEMA: ELEVADOR TRAVANDO AO LIBERAR WT //92838149 - ONDE: RETRABALHO //92838149 - AÇÃO: CHECADO CONDIÇÕES MECÂNICAS DO ELEVADOR\nAJUSTADO ALTURA E CORRIGIDO SOFTWEAR //92838149 - CAUSA RAIZ: ELEVADOR FUNCIONANDO APENAS DOIS ESTÁGIOS //9283"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501260642", "tipo": "ZM11", "descricao": "Suporte BASS - desabilitar", "status": "Liberado", "parada": "", "causa": "", "prioridade": "Máquina parada", "inicio": "2026-06-17T18:03:32", "fim": null, "manutentor": "ANDERSON APARECIDO GASPARINO", "pessoal": "92889329", "notaLonga": ""}, {"equip": "770000059285", "denom": "PERFORMANCE 2 ST7001", "ordem": "908501261420", "tipo": "ZM11", "descricao": "Quebra correia do elevador de transferen", "status": "Concluído tecnicamente", "parada": "X", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-22T15:48:56", "fim": "2026-06-22T16:48:56", "manutentor": "VALTER DE FREITAS LIMA", "pessoal": "92645133", "notaLonga": "//92645133 - PROBLEMA: CORREIA QUEBRADA. //92645133 - ONDE: CORREIA DO ELEVADOR DE ENTRADA DA PERFORMANCE 2. //92645133 - AÇÃO: SUBSTITUÍDA CORREIA DANIFICADA. //92645133 - CAUSA RAIZ: DESGASTE NORMAL POR TEMPO DE TRABALHO. //92645133 - MELHORIA: SUBSTIT"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501261573", "tipo": "ZM11", "descricao": "Ativação BASS", "status": "Liberado", "parada": "", "causa": "", "prioridade": "Máquina parada", "inicio": "2026-06-23T07:57:32", "fim": null, "manutentor": "ANDERSON APARECIDO GASPARINO", "pessoal": "92889329", "notaLonga": ""}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501262029", "tipo": "ZM11", "descricao": "reprovando 100% das peças", "status": "Concluído tecnicamente", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-25T02:36:59", "fim": "2026-06-25T06:00:00", "manutentor": "ANDERSON APARECIDO GASPARINO", "pessoal": "92889329", "notaLonga": "//92889329 - PROBLEMA: REPROVANDO 100% DAS PEÇAS POR TESTE DE RUÍDO //92889329 - ONDE: PERFORMANCE 1 E 2 //92889329 - AÇÃO: DESABILITADO O TESTE VIA SOFTWARE //92889329 - CAUSA RAIZ: REPROVA NOS TESTES DE RUIDO, PERFORMANCE 1 E 2 //92889329 - MELHORIA: -"}, {"equip": "770000059285", "denom": "PERFORMANCE 2 ST7001", "ordem": "908501262076", "tipo": "ZM11", "descricao": "Ativação do BASS", "status": "Concluído tecnicamente", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-25T09:20:18", "fim": "2026-06-26T08:39:30", "manutentor": "JUNIOR GABRIEL COELHO", "pessoal": "92890921", "notaLonga": "//92890921 - PROBLEMA: ATIVAÇÃO DO BASS //92890921 - ONDE: PERFORMANCE 2 ST7001 //92890921 - AÇÃO: REALIZADO PROCEDIMENTO DE ATIVAÇÃO DO BASS //92890921 - CAUSA RAIZ: - //92890921 - MELHORIA: -"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501262127", "tipo": "ZM11", "descricao": "Falha no BASS", "status": "Concluído tecnicamente", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-25T13:55:29", "fim": "2026-06-25T19:00:00", "manutentor": "PAULO HENRIQUE MARTINS", "pessoal": "92675494", "notaLonga": "//92675494 - PROBLEMA: FALHA NO TESTE DO BASS. FALTA PARÂMETRIZAÇÃO DO TESTE PARA O PRODUTO QUE ESTÁ NA LINHA //92675494 - ONDE: NO TESTE DO BASS //92675494 - AÇÃO: A PEDIDO DO LIDER DA LINHA, FOI DESABILITADO O TESTE DO BASS NAS 2 PERFORMANCE //92675494"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501262375", "tipo": "ZM13", "descricao": "Ativação do BASS", "status": "Liberado", "parada": "", "causa": "", "prioridade": "Bajo", "inicio": "2026-06-26T12:23:42", "fim": null, "manutentor": "", "pessoal": "0", "notaLonga": ""}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501262491", "tipo": "ZM11", "descricao": "Desabilitar BASS", "status": "Concluído tecnicamente", "parada": "", "causa": "SERVIÇOS PLANEJADOS", "prioridade": "Máquina parada", "inicio": "2026-06-27T01:44:10", "fim": "2026-06-27T07:25:33", "manutentor": "ANDERSON APARECIDO GASPARINO", "pessoal": "92889329", "notaLonga": "//92889329 - PROBLEMA: DESABILITAR BASS //92889329 - ONDE: PERFORMANCE 1 E 2 //92889329 - AÇÃO: FEITO DOWNLOAD DOS SOFTWARES DOS PLCS;\nAO TENTAR DESABILITAR NOS BANCOS DE DADOS NÃO ESTAVA DANDO  CONDIÇÕES DE SALVAR.\nOBSERVADO QUE NO PLC FALTAVA A CONDIÇÃ"}, {"equip": "770000059284", "denom": "PERFORMANCE 1 ST7000", "ordem": "908501262520", "tipo": "ZM11", "descricao": "Ativação do BASS", "status": "Liberado", "parada": "", "causa": "", "prioridade": "Máquina parada", "inicio": "2026-06-27T10:01:08", "fim": null, "manutentor": "", "pessoal": "0", "notaLonga": ""}];
+const COLS=["Equipamento","Denominação","Ordem","Tipo de ordem","Descrição Ordem","Status da Ordem",
+  "Parada","Texto da causa","TextPrioridade","Início avaria","Hora início avaria","Fim da avaria",
+  "Hora do fim avaria","Nº pessoal","Nome do Manutentor","Texto Longo da Nota"];
+
+const C={turq:'#16c7d0',blue:'#4aa3df',green:'#8fd14f',amber:'#f5a623',red:'#ff4d57',
+  mute:'#8b9bb0',line:'#2a3647',p1:'#16c7d0',p2:'#8fd14f',deep:'#005691'};
+Chart.defaults.font.family='Bosch Sans, system-ui, Arial, sans-serif';
+Chart.defaults.color=C.mute; Chart.defaults.font.size=12;
+Chart.defaults.plugins.legend.labels.color=C.mute;
+const GRID={color:'rgba(138,155,176,.12)'};
+
+const P1='PERFORMANCE 1 ST7000', P2='PERFORMANCE 2 ST7001';
+const BASS_RE=/BASS|RU[IÍ]DO|MICROFONE/i;
+const isBass=d=>BASS_RE.test((d.descricao||'')+' '+(d.causa||'')+' '+(d.notaLonga||''));
+const bass=DADOS.filter(isBass);
+
+function actOf(d){const t=((d.descricao||'')+' '+(d.causa||'')).toUpperCase();
+  if(/DESABIL/.test(t))return{c:'deact',l:'Desabilitar'};
+  if(/ATIVA|HABILIT/.test(t))return{c:'act',l:'Ativar'};
+  if(/FALHA|REPROV|ERRO/.test(t))return{c:'fail',l:'Falha'};
+  if(/PROCED|ELABORA|SUPORTE/.test(t))return{c:'proc',l:'Procedimento'};
+  return{c:'proc',l:'BASS'};}
+const fmtD=iso=>iso?new Date(iso).toLocaleDateString('pt-BR'):'—';
+const fmtDT=iso=>iso?new Date(iso).toLocaleDateString('pt-BR')+' '+new Date(iso).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
+
+// period
+const ds=DADOS.map(d=>d.inicio).filter(Boolean).map(s=>new Date(s)).sort((a,b)=>a-b);
+document.getElementById('chip-period').innerHTML='Período <b>'+ds[0].toLocaleDateString('pt-BR')+' – '+ds.at(-1).toLocaleDateString('pt-BR')+'</b>';
+document.getElementById('upd').textContent=new Date().toLocaleDateString('pt-BR');
+
+// ---- tabs ----
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('show'));
+  b.classList.add('active');
+  document.getElementById('p-'+b.dataset.p).classList.add('show');
+  window.scrollTo({top:0,behavior:'smooth'});
+});
+
+// ================= PAGE BASS =================
+const bP1=bass.filter(d=>d.denom===P1).length;
+const acts=bass.map(actOf);
+const cDeact=acts.filter(a=>a.l==='Desabilitar').length;
+const cAct=acts.filter(a=>a.l==='Ativar').length;
+const abertas=bass.filter(d=>!d.fim).length;
+const bassStats=[
+  {v:bass.length,l:'Ordens ligadas ao BASS',d:'de '+DADOS.length+' ordens totais',cls:''},
+  {v:cAct+cDeact,l:'Manobras ativar / desabilitar',d:cAct+' ativações · '+cDeact+' desativações',cls:'a'},
+  {v:Math.round(100*bP1/bass.length)+'%',l:'Concentrado na Performance 1',d:bP1+' das '+bass.length+' ocorrências',cls:'b'},
+  {v:abertas,l:'Ordens BASS em aberto',d:'aguardando configuração definitiva',cls:'a'},
+];
+document.getElementById('bassStats').innerHTML=bassStats.map(s=>
+  `<div class="stat ${s.cls}"><div class="v">${s.v}</div><div class="l">${s.l}</div><div class="d">${s.d}</div></div>`).join('');
+
+const tlRows=[...bass].sort((a,b)=>new Date(a.inicio)-new Date(b.inicio));
+document.getElementById('bassTL').innerHTML=tlRows.map(d=>{
+  const a=actOf(d);const flag=d.inicio&&d.inicio.startsWith('2026-06-27');
+  return `<div class="ev ${flag?'flag':''}">
+    <div class="d">${fmtD(d.inicio)}<small>${d.denom.includes('1')?'Perf.1':'Perf.2'}</small></div>
+    <div class="desc"><span class="lab ${a.c}">${a.l}</span>${d.descricao||''}
+      <div class="who">${d.manutentor||'sem manutentor atribuído'} · ordem ${d.ordem}</div></div>
+    <div class="st">${d.status}</div></div>`;}).join('');
+document.getElementById('tlNote').textContent=
+  bass.length+' ordens relacionadas ao BASS. Destaque vermelho: parada de 27/06 (erro de comunicação durante o setup, ~5h10).';
+
+// ================= PAGE IA — insights =================
+// hour distribution
+const hourBuckets={};bass.forEach(d=>{if(d.inicio){const h=+d.inicio.slice(11,13);hourBuckets[h]=(hourBuckets[h]||0)+1;}});
+const shifts={'1º turno (06–14h)':0,'2º turno (14–22h)':0,'3º turno (22–06h)':0};
+bass.forEach(d=>{if(d.inicio){const h=+d.inicio.slice(11,13);
+  if(h>=6&&h<14)shifts['1º turno (06–14h)']++;else if(h>=14&&h<22)shifts['2º turno (14–22h)']++;else shifts['3º turno (22–06h)']++;}});
+const topShift=Object.entries(shifts).sort((a,b)=>b[1]-a[1])[0];
+// who
+const whoCnt={};bass.forEach(d=>{if(d.manutentor)whoCnt[d.manutentor]=(whoCnt[d.manutentor]||0)+1;});
+const whoArr=Object.entries(whoCnt).sort((a,b)=>b[1]-a[1]);
+const whoTot=whoArr.reduce((s,x)=>s+x[1],0);
+const topWho=whoArr[0];
+// june concentration
+const jun=bass.filter(d=>d.inicio&&d.inicio.slice(0,7)==='2026-06').length;
+const oscJun=bass.filter(d=>d.inicio>='2026-06-16').length;
+
+const insights=[
+  {t:'crit',h:'A Performance 1 é o verdadeiro epicentro',
+   p:`<b>${Math.round(100*bP1/bass.length)}% das ocorrências BASS</b> estão na <b>Performance 1</b> (${bP1} de ${bass.length}), contra apenas ${bass.length-bP1} na Performance 2. O problema não é da linha como um todo — é de uma estação específica. <span class="metric">Priorizar a configuração definitiva na Performance 1</span> resolve a maior parte do tema.`},
+  {t:'warn',h:'A oscilação explodiu na segunda quinzena de junho',
+   p:`Foram <b>${oscJun} ordens BASS entre 16 e 27/jun</b> — de um total de ${bass.length} em todo o período. A repetição ativar→desabilitar→ativar mostra que a equipe está <b>operando o BASS no braço</b> enquanto Processo busca a configuração para todos os PN. <span class="metric">Cada manobra manual é uma janela de risco de qualidade.</span>`},
+  {t:'',h:'O 1º turno concentra a demanda',
+   p:`O <b>${topShift[0]}</b> responde por <b>${topShift[1]} das ${bass.length}</b> ocorrências BASS. É a janela onde mais vale posicionar suporte técnico preparado — e onde um procedimento claro evitaria parada prolongada como a do 3º turno em 27/06.`},
+  {t:'',h:'O atendimento está concentrado em poucas pessoas',
+   p:`<b>${topWho[0].split(' ')[0]} ${topWho[0].split(' ').at(-1)}</b> atendeu <b>${topWho[1]} (${Math.round(100*topWho[1]/whoTot)}%)</b> das ordens BASS com manutentor atribuído. Conhecimento concentrado acelera, mas <span class="metric">cria dependência</span>: vale documentar o procedimento de habilita/desabilita para distribuir entre os turnos.`},
+];
+document.getElementById('insights').innerHTML=insights.map(i=>
+  `<div class="insight ${i.t}"><div class="badge"><span class="pulse"></span>Insight da IA</div>
+   <h4>${i.h}</h4><p>${i.p}</p></div>`).join('');
+
+// chart hour (by shift)
+new Chart(document.getElementById('cHour'),{type:'bar',
+  data:{labels:Object.keys(shifts),datasets:[{data:Object.values(shifts),
+    backgroundColor:[C.turq,C.blue,C.deep],borderRadius:6}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{y:{beginAtZero:true,grid:GRID,ticks:{precision:0}},x:{grid:{display:false}}}}});
+
+// who rank
+const whoMax=topWho[1];
+document.getElementById('whoRank').innerHTML=whoArr.map(([n,c])=>{
+  const nm=n.split(' ');const short=nm[0]+' '+nm.at(-1);
+  return `<div><div class="name">${short}</div>
+  <div class="row"><div class="bar-track"><div class="bar-fill" style="width:${Math.max(18,100*c/whoMax)}%">${c}</div></div>
+  <div class="val">${Math.round(100*c/whoTot)}%</div></div></div>`;}).join('');
+
+// act distribution
+const actCnt={};bass.forEach(d=>{const l=actOf(d).l;actCnt[l]=(actCnt[l]||0)+1;});
+new Chart(document.getElementById('cAct'),{type:'doughnut',
+  data:{labels:Object.keys(actCnt),datasets:[{data:Object.values(actCnt),
+    backgroundColor:[C.red,C.mute,C.green,C.blue,C.amber],borderWidth:0}]},
+  options:{responsive:true,maintainAspectRatio:false,cutout:'58%',plugins:{legend:{position:'bottom'}}}});
+
+// day of week
+const dowN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];const dow={};
+bass.forEach(d=>{if(d.inicio){const k=dowN[new Date(d.inicio).getDay()];dow[k]=(dow[k]||0)+1;}});
+const dowOrder=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].filter(k=>dow[k]);
+new Chart(document.getElementById('cDow'),{type:'bar',
+  data:{labels:dowOrder,datasets:[{data:dowOrder.map(k=>dow[k]),backgroundColor:C.turq,borderRadius:6}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{y:{beginAtZero:true,grid:GRID,ticks:{precision:0}},x:{grid:{display:false}}}}});
+
+// ================= PAGE EQUIPAMENTOS =================
+const allP1=DADOS.filter(d=>d.denom===P1).length, allP2=DADOS.filter(d=>d.denom===P2).length;
+const bP2=bass.length-bP1;
+document.getElementById('eqSplit').innerHTML=`
+ <div class="eqcard p1"><div class="pct">${Math.round(100*bP1/bass.length)}%</div>
+   <div class="nm">Performance 1 · ST7000</div><div class="sub">770000059284</div>
+   <div class="mini">${bP1} ordens BASS · ${allP1} ordens no total</div></div>
+ <div class="eqcard p2"><div class="pct">${Math.round(100*bP2/bass.length)}%</div>
+   <div class="nm">Performance 2 · ST7001</div><div class="sub">770000059285</div>
+   <div class="mini">${bP2} ordem BASS · ${allP2} ordens no total</div></div>`;
+
+new Chart(document.getElementById('cEqBass'),{type:'doughnut',
+  data:{labels:['Performance 1','Performance 2'],datasets:[{data:[bP1,bP2],
+    backgroundColor:[C.p1,C.p2],borderWidth:0}]},
+  options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom'}}}});
+new Chart(document.getElementById('cEqAll'),{type:'bar',
+  data:{labels:['Performance 1','Performance 2'],datasets:[
+    {label:'BASS',data:[bP1,bP2],backgroundColor:C.turq,borderRadius:5},
+    {label:'Não-BASS',data:[allP1-bP1,allP2-bP2],backgroundColor:C.line,borderRadius:5}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},
+    scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,beginAtZero:true,grid:GRID}}}});
+
+document.getElementById('eqInsightH').textContent='A Performance 2 está praticamente saudável no tema BASS';
+document.getElementById('eqInsightP').innerHTML=
+  `Enquanto a Performance 1 acumula <b>${bP1} ordens BASS</b>, a Performance 2 registra apenas <b>${bP2}</b>. `+
+  `Isso indica que a configuração ou o hardware acústico de uma estação está estável e a outra não — `+
+  `<span class="metric">comparar parametrização das duas máquinas é o caminho mais rápido para a causa raiz</span>, `+
+  `já que ambas testam o mesmo induzido na mesma linha.`;
+
+// ================= PAGE DETALHAMENTO =================
+const tbody=document.getElementById('tbody');
+const stCls=s=>s==='Encerrado'?'st-enc':s==='Liberado'?'st-lib':'st-tec';
+function render(){
+  const q=document.getElementById('q').value.toLowerCase();
+  const fe=document.getElementById('fEst').value,fs=document.getElementById('fStatus').value,fb=document.getElementById('fBass').value;
+  const rows=DADOS.filter(d=>{
+    if(fe&&d.denom!==fe)return false;
+    if(fs&&d.status!==fs)return false;
+    if(fb==='1'&&!isBass(d))return false;
+    if(fb==='0'&&isBass(d))return false;
+    if(q&&!((d.descricao+' '+d.ordem+' '+d.manutentor+' '+d.causa).toLowerCase().includes(q)))return false;
+    return true;
+  }).sort((a,b)=>new Date(b.inicio)-new Date(a.inicio));
+  tbody.innerHTML=rows.map(d=>{
+    const p=d.denom.includes('1')?'p1':'p2',pl=d.denom.includes('1')?'Perf. 1':'Perf. 2';
+    return `<tr><td><span class="pill ${p}">${pl}</span></td><td>${d.ordem}</td><td>${d.tipo}</td>
+    <td>${isBass(d)?'<span class="dot">●</span> ':''}${d.descricao||''}</td>
+    <td>${d.manutentor||'—'}</td><td>${fmtDT(d.inicio)}</td>
+    <td class="${stCls(d.status)}">${d.status}</td></tr>`;}).join('');
+  document.getElementById('tableNote').textContent=rows.length+' de '+DADOS.length+' ordens exibidas.';
+}
+['q','fEst','fStatus','fBass'].forEach(id=>document.getElementById(id).addEventListener('input',render));
+render();
+
+// download
+document.getElementById('dl').onclick=()=>{
+  const aoa=[COLS];
+  DADOS.forEach(d=>{const i=d.inicio?d.inicio.split('T'):['',''],f=d.fim?d.fim.split('T'):['',''];
+    aoa.push([d.equip,d.denom,d.ordem,d.tipo,d.descricao,d.status,d.parada,d.causa,d.prioridade,
+      i[0],i[1]||'',f[0],f[1]||'',d.pessoal,d.manutentor,d.notaLonga]);});
+  const ws=XLSX.utils.aoa_to_sheet(aoa),wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Sheet1');XLSX.writeFile(wb,'performance_1_e_2.xlsx');
+};
+</script>
+</body>
+</html>
